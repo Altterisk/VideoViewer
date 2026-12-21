@@ -185,12 +185,10 @@ class PlayerActivity : AppCompatActivity() {
         playerView.setControllerAnimationEnabled(false)
         playerView.resizeMode = RESIZE_MODES[prefs.resizeMode.coerceIn(RESIZE_MODES.indices)]
         playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
-            val v = if (locked || inPip) View.GONE else visibility
-            topBar.visibility = v
-            sideLeft.visibility = v
-            sideRight.visibility = v
+            syncOverlays(visibility == View.VISIBLE)
             if (visibility != View.VISIBLE) hideSystemBars()
         })
+        syncOverlays(false)   // until the controller reports otherwise
         setupGestures()
         // The library's own gear menu has a fixed 0.25x-2x speed list: show ours instead.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showMoreMenu() }
@@ -345,6 +343,10 @@ class PlayerActivity : AppCompatActivity() {
         titleText.text = PlayerHolder.currentItem?.name ?: titleText.text
         updateSpeedLabel(prefs.speed)
         p.videoSize.takeIf { it.width > 0 }?.let { uiListener.onVideoSizeChanged(it) }
+        // Show the controls and our buttons together on open; they hide together after the timeout.
+        // (Before, our buttons started visible while the controller started hidden, so they stayed.)
+        if (!locked && !inPip) playerView.showController()
+        syncOverlays(playerView.isControllerFullyVisible)
         handler.removeCallbacks(statusTicker)
         handler.post(statusTicker)
         updatePipParams()
@@ -877,6 +879,14 @@ class PlayerActivity : AppCompatActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     // ------------------------------------------------------------------ lock, resize, rotation
+
+    /** Top bar and side buttons follow the player controls. */
+    private fun syncOverlays(controlsVisible: Boolean) {
+        val v = if (controlsVisible && !locked && !inPip) View.VISIBLE else View.GONE
+        topBar.visibility = v
+        sideLeft.visibility = v
+        sideRight.visibility = v
+    }
 
     private fun setLocked(lock: Boolean) {
         locked = lock
