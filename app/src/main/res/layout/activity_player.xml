@@ -160,19 +160,6 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
-        <TextView
-            android:id="@+id/speedButton"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:minWidth="60dp"
-            android:layout_marginStart="6dp"
-            android:background="@drawable/speed_bg"
-            android:gravity="center"
-            android:paddingHorizontal="12dp"
-            android:textColor="@android:color/white"
-            android:textSize="15sp"
-            android:textStyle="bold" />
-
         <ImageButton
             android:id="@+id/moreButton"
             android:layout_width="44dp"

@@ -91,7 +91,6 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var titleText: TextView
     private lateinit var statusText: TextView
     private lateinit var abChip: TextView
-    private lateinit var speedButton: TextView
     private lateinit var unlockButton: ImageButton
     private lateinit var seekLeft: TextView
     private lateinit var seekRight: TextView
@@ -153,7 +152,6 @@ class PlayerActivity : AppCompatActivity() {
         titleText = findViewById(R.id.titleText)
         statusText = findViewById(R.id.statusText)
         abChip = findViewById(R.id.abChip)
-        speedButton = findViewById(R.id.speedButton)
         unlockButton = findViewById(R.id.unlockButton)
         seekLeft = findViewById(R.id.seekLeft)
         seekRight = findViewById(R.id.seekRight)
@@ -206,13 +204,6 @@ class PlayerActivity : AppCompatActivity() {
             setOnClickListener { enterPip() }
         }
         abChip.setOnClickListener { PlayerHolder.clearAB(); updateStatus(); toast("A-B repeat off") }
-        speedButton.setOnClickListener { showSpeedDialog() }
-        speedButton.setOnLongClickListener {
-            setSpeed(if (prefs.speed == 1f) prefs.lastFastSpeed else 1f)
-            showIndicator(R.drawable.ic_fast, fmt(prefs.speed) + "×", -1f)
-            true
-        }
-        updateSpeedLabel(prefs.speed)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -341,7 +332,6 @@ class PlayerActivity : AppCompatActivity() {
         playerView.setShowPreviousButton(many)
         playerView.setShowShuffleButton(many)
         titleText.text = PlayerHolder.currentItem?.name ?: titleText.text
-        updateSpeedLabel(prefs.speed)
         p.videoSize.takeIf { it.width > 0 }?.let { uiListener.onVideoSizeChanged(it) }
         // Show the controls and our buttons together on open; they hide together after the timeout.
         // (Before, our buttons started visible while the controller started hidden, so they stayed.)
@@ -383,7 +373,7 @@ class PlayerActivity : AppCompatActivity() {
             if (params.pitch != wantedPitch || holding) return
             prefs.speed = params.speed
             if (params.speed != 1f) prefs.lastFastSpeed = params.speed
-            updateSpeedLabel(params.speed)
+            updateStatus()
             speedListener?.invoke(params.speed)
         }
 
@@ -409,6 +399,7 @@ class PlayerActivity : AppCompatActivity() {
             val bm = getSystemService(BATTERY_SERVICE) as? BatteryManager
             bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }?.let { parts += "Battery $it%" }
         }
+        if (prefs.speed != 1f) parts += "Speed ${fmt(prefs.speed)}×"
         if (PlayerHolder.sleepAt > 0) {
             val left = (PlayerHolder.sleepAt - SystemClock.elapsedRealtime()).coerceAtLeast(0)
             parts += "Sleep in ${formatTime(left)}"
@@ -1021,11 +1012,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun setSpeed(raw: Float) {
         val s = (raw.coerceIn(MIN_SPEED, MAX_SPEED) * 20).roundToInt() / 20f
         prefs.speed = s
-        if (player != null) PlayerHolder.applySpeed(s) else updateSpeedLabel(s)
-    }
-
-    private fun updateSpeedLabel(speed: Float) {
-        speedButton.text = fmt(speed) + "×"
+        if (player != null) PlayerHolder.applySpeed(s)
     }
 
     private fun showSpeedDialog() {
