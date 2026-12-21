@@ -1,0 +1,69 @@
+<PreferenceScreen xmlns:app="http://schemas.android.com/apk/res-auto">
+    <PreferenceCategory app:title="Gestures" app:iconSpaceReserved="false">
+        <ListPreference
+            app:key="skip_seconds" app:title="Double-tap skip"
+            app:entries="@array/skip_entries" app:entryValues="@array/skip_values"
+            app:defaultValue="10" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="double_tap_center" app:title="Double-tap center to pause / resume"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="hold_speed" app:title="Press and hold for fast playback"
+            app:entries="@array/hold_entries" app:entryValues="@array/hold_values"
+            app:defaultValue="2" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="long_press_vibrate" app:title="Vibrate on press-and-hold"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="gesture_volume" app:title="Swipe up/down on the right for volume"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="volume_boost" app:title="Volume boost up to 200%"
+            app:summary="Keep swiping up (or press volume up) past the maximum"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="gesture_brightness" app:title="Swipe up/down on the left for brightness"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="gesture_seek" app:title="Swipe left/right to seek"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="Playback" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="resume" app:title="Resume where you left off"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="autoplay_next" app:title="Auto-play next video in the group"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="keep_pitch" app:title="Keep voice pitch when speeding up"
+            app:summary="Off gives the smoothest sound at 3–4× (voices get higher)"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="background_play" app:title="Background play" app:summary="Keep playing with a notification when you leave the app"
+            app:defaultValue="false" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="auto_pip" app:title="Picture in picture when leaving the app"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="Display" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="show_status" app:title="Show clock and battery while playing"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="remember_brightness" app:title="Remember brightness" app:summary="Off = follow the system brightness for each video"
+            app:defaultValue="false" app:iconSpaceReserved="false" />
+        <ListPreference
+            app:key="subtitle_size" app:title="Subtitle size"
+            app:entries="@array/subtitle_size_entries" app:entryValues="@array/subtitle_size_values"
+            app:defaultValue="1.0" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
+        <SwitchPreferenceCompat
+            app:key="subtitle_background" app:title="Subtitle background box"
+            app:defaultValue="false" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+    <PreferenceCategory app:title="Library" app:iconSpaceReserved="false">
+        <Preference
+            app:key="unhide_folders" app:title="Unhide all folders"
+            app:summary="Show folders hidden with a long press again" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

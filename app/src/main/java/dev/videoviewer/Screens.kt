@@ -1,0 +1,56 @@
+package dev.videoviewer
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+
+/** Shared helpers for the list screens. */
+
+fun Activity.openPlayer(uri: Uri, groupId: String? = null) {
+    startActivity(Intent(this, PlayerActivity::class.java).setData(uri)
+        .putExtra(PlayerActivity.EXTRA_GROUP, groupId)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+}
+
+/** Pads the screen root for the status and navigation bars (the app draws edge to edge). */
+fun View.padForSystemBars() {
+    ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
+        val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        v.updatePadding(left = b.left, top = b.top, right = b.right, bottom = b.bottom)
+        insets
+    }
+}
+
+fun formatTime(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    val h = s / 3600
+    val m = (s % 3600) / 60
+    val sec = s % 60
+    return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%d:%02d".format(m, sec)
+}
+
+fun Context.videoRow(v: Video, prefs: Prefs, groupId: String?, subtitle: String = "", onLongClick: (() -> Unit)? = null): Row.Entry {
+    val p = prefs.progress(v.key)
+    val dur = if (v.duration > 0) v.duration else p?.duration ?: 0L
+    val sub = when {
+        p?.watched == true -> subtitle
+        p != null && p.position > 0 && dur > 0 -> listOf(subtitle, "${formatTime(p.position)} / ${formatTime(dur)}").filter { it.isNotEmpty() }.joinToString(" · ")
+        else -> subtitle
+    }
+    return Row.Entry(
+        title = v.name.substringBeforeLast('.'),
+        subtitle = sub,
+        thumb = v.uri,
+        badge = if (dur > 0) formatTime(dur) else "",
+        progress = p?.fraction ?: 0f,
+        watched = p?.watched == true,
+        isGroup = false,
+        onClick = { (this as Activity).openPlayer(v.uri, groupId) },
+        onLongClick = onLongClick,
+    )
+}

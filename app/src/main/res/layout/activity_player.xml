@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/black">
+
+    <androidx.media3.ui.PlayerView
+        android:id="@+id/playerView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        app:show_buffering="when_playing"
+        app:show_shuffle_button="true"
+        app:repeat_toggle_modes="one|all"
+        app:show_subtitle_button="true" />
+
+    <!-- double-tap seek feedback -->
+    <TextView
+        android:id="@+id/seekLeft"
+        android:layout_width="200dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:paddingStart="64dp"
+        android:background="@drawable/seek_left_bg"
+        android:gravity="center"
+        android:textColor="@android:color/white"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/seekRight"
+        android:layout_width="200dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end"
+        android:paddingEnd="80dp"
+        android:background="@drawable/seek_right_bg"
+        android:gravity="center"
+        android:textColor="@android:color/white"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- volume / brightness / seek / play-pause indicator -->
+    <LinearLayout
+        android:id="@+id/indicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/round_dark"
+        android:gravity="center"
+        android:minWidth="160dp"
+        android:orientation="vertical"
+        android:padding="16dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/indicatorIcon"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:importantForAccessibility="no" />
+
+        <TextView
+            android:id="@+id/indicatorText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:textColor="@android:color/white"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <ProgressBar
+            android:id="@+id/indicatorBar"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="140dp"
+            android:layout_height="6dp"
+            android:layout_marginTop="8dp"
+            android:max="1000"
+            android:progressTint="@android:color/white" />
+    </LinearLayout>
+
+    <!-- press-and-hold speed hint -->
+    <TextView
+        android:id="@+id/holdHint"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="72dp"
+        android:background="@drawable/round_dark"
+        android:drawablePadding="6dp"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp"
+        android:textColor="@android:color/white"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <!-- top bar, shown with the player controls -->
+    <LinearLayout
+        android:id="@+id/topBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:background="@drawable/top_scrim"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="24dp">
+
+        <ImageButton
+            android:id="@+id/backButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/back"
+            android:src="@drawable/ic_back" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/titleText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@android:color/white"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/statusText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:alpha="0.75"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@android:color/white"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/abChip"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/speed_bg"
+            android:drawableEnd="@drawable/ic_close_small"
+            android:drawablePadding="4dp"
+            android:gravity="center"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:textColor="@android:color/white"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/speedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:minWidth="60dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/speed_bg"
+            android:gravity="center"
+            android:paddingHorizontal="12dp"
+            android:textColor="@android:color/white"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/moreButton"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/more"
+            android:src="@drawable/ic_more" />
+    </LinearLayout>
+
+    <!-- side buttons, shown with the player controls -->
+    <LinearLayout
+        android:id="@+id/sideLeft"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="16dp"
+        android:orientation="vertical">
+            <ImageButton
+                android:id="@+id/lockButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/circle_dark"
+                android:contentDescription="@string/lock"
+                android:src="@drawable/ic_lock" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/sideRight"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="16dp"
+        android:orientation="vertical">
+            <ImageButton
+                android:id="@+id/rotateButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/circle_dark"
+                android:contentDescription="@string/rotate"
+                android:src="@drawable/ic_rotate" />
+            <ImageButton
+                android:id="@+id/resizeButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/circle_dark"
+                android:contentDescription="@string/resize"
+                android:src="@drawable/ic_aspect" />
+            <ImageButton
+                android:id="@+id/pipButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/circle_dark"
+                android:contentDescription="@string/pip"
+                android:src="@drawable/ic_pip" />
+            <ImageButton
+                android:id="@+id/shotButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginVertical="4dp"
+                android:background="@drawable/circle_dark"
+                android:contentDescription="@string/screenshot"
+                android:src="@drawable/ic_camera" />
+    </LinearLayout>
+
+    <!-- shown on tap while locked -->
+    <ImageButton
+        android:id="@+id/unlockButton"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="16dp"
+        android:background="@drawable/circle_dark"
+        android:contentDescription="@string/unlock"
+        android:src="@drawable/ic_lock"
+        android:visibility="gone" />
+</FrameLayout>
