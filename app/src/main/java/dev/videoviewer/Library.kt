@@ -6,10 +6,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.storage.StorageManager
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.ContextCompat
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 data class Video(
     val uri: Uri,
@@ -22,6 +25,10 @@ data class Video(
     val width: Int = 0,
     val height: Int = 0,
     val path: String = "",
+    /** Storage volume (MediaStore volume name, or the volume's root path before Android 10). */
+    val volume: String = "",
+    /** Folder inside the volume, like "Movies/Show"; "" for the volume's top level. */
+    val dir: String = "",
 ) {
     val key: String get() = keyOf(name, size)
 }
@@ -74,7 +81,40 @@ object Library {
 
     fun ensureLoaded(ctx: Context) { if (!loaded) load(ctx) }
 
-    fun group(id: String) = groups.firstOrNull { it.id == id }
+    /** Playlists that aren't library groups: an opened folder tree, a set of picked files. */
+    private val extra = ConcurrentHashMap<String, Group>()
+
+    fun group(id: String): Group? = groups.firstOrNull { it.id == id } ?: extra[id] ?: folderList(id)
+
+    /** "folder:<bucket id>" and "dir:<volume>|<dir>" playlists are built from the library on demand. */
+    private fun folderList(id: String): Group? {
+        val list = when {
+            id.startsWith("folder:") -> id.removePrefix("folder:").let { f -> videos.filter { it.folderId == f } }
+            id.startsWith("dir:") -> id.removePrefix("dir:").let { d -> videos.filter { "${it.volume}|${it.dir}" == d } }
+            else -> return null
+        }
+        if (list.isEmpty()) return null
+        val sorted = list.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+        return Group(id, sorted[0].folder.ifEmpty { "Videos" }, sorted[0].folder, sorted)
+    }
+
+    /** The other videos in the same folder as [v], in name order. */
+    fun folderOf(v: Video) = group("folder:${v.folderId}")
+
+    fun dirId(volume: String, dir: String) = "dir:$volume|$dir"
+
+    /** Like [group], but can also re-read a folder tree (for example after the app was restarted). Not on the main thread. */
+    fun resolve(ctx: Context, id: String): Group? {
+        ensureLoaded(ctx)
+        group(id)?.let { return it }
+        if (id.startsWith("tree:")) return runCatching { loadTree(ctx, Uri.parse(id.removePrefix("tree:"))) }.getOrNull()
+        return null
+    }
+
+    /** Drops a deleted video from the extra playlists. */
+    fun forget(key: String) {
+        for ((id, g) in extra) extra[id] = g.copy(videos = g.videos.filter { it.key != key })
+    }
 
     fun groupOf(key: String) = groups.firstOrNull { g -> g.videos.any { it.key == key } }
 
@@ -93,12 +133,24 @@ object Library {
             MediaStore.Video.Media.WIDTH,
             MediaStore.Video.Media.HEIGHT,
             if (Build.VERSION.SDK_INT >= 29) MediaStore.Video.Media.RELATIVE_PATH else MediaStore.Video.Media.DATA,
+            if (Build.VERSION.SDK_INT >= 29) MediaStore.Video.Media.VOLUME_NAME else MediaStore.Video.Media.DATA,
         )
         val out = ArrayList<Video>()
         runCatching {
             ctx.contentResolver.query(collection, cols, null, null, null)?.use { c ->
                 while (c.moveToNext()) {
                     val name = c.getString(1) ?: continue
+                    val raw = c.getString(9) ?: ""
+                    val volume: String
+                    val dir: String
+                    if (Build.VERSION.SDK_INT >= 29) {
+                        volume = c.getString(10) ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
+                        dir = raw.trim('/')
+                    } else {
+                        val parent = raw.substringBeforeLast('/')
+                        volume = VOLUME_ROOT.find(parent)?.value ?: "/"
+                        dir = parent.removePrefix(volume).trim('/')
+                    }
                     out += Video(
                         uri = ContentUris.withAppendedId(collection, c.getLong(0)),
                         name = name,
@@ -109,12 +161,107 @@ object Library {
                         dateAdded = c.getLong(6),
                         width = c.getInt(7),
                         height = c.getInt(8),
-                        path = (c.getString(9) ?: "").let { if (Build.VERSION.SDK_INT >= 29) it else it.substringBeforeLast('/') },
+                        path = if (Build.VERSION.SDK_INT >= 29) raw else raw.substringBeforeLast('/'),
+                        volume = volume,
+                        dir = dir,
                     )
                 }
             }
         }
         return out
+    }
+
+    private val VOLUME_ROOT = Regex("""^/storage/emulated/\d+|^/storage/[^/]+|^/mnt/media_rw/[^/]+""")
+    private val volumeLabels = ConcurrentHashMap<String, String>()
+
+    /** "Internal storage", "SD card" and so on, as the system names the volume. */
+    fun volumeLabel(ctx: Context, volume: String): String = volumeLabels.getOrPut(volume) {
+        val sm = ctx.getSystemService(StorageManager::class.java)
+        val described = runCatching {
+            when {
+                Build.VERSION.SDK_INT >= 30 -> sm.storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.getDescription(ctx)
+                Build.VERSION.SDK_INT < 29 -> sm.getStorageVolume(File(volume))?.getDescription(ctx)
+                else -> null
+            }
+        }.getOrNull()
+        described ?: if (isPrimaryVolume(volume)) "Internal storage" else "SD card"
+    }
+
+    fun isPrimaryVolume(volume: String) = volume == "external_primary" || volume.startsWith("/storage/emulated")
+
+    // ---------------- folders and files from the system picker ----------------
+
+    private val VIDEO_EXT = setOf("mp4", "m4v", "mkv", "webm", "avi", "mov", "3gp", "3g2", "ts", "m2ts", "mts",
+        "flv", "wmv", "asf", "mpg", "mpeg", "vob", "ogv", "divx", "rmvb", "f4v")
+
+    private fun isVideoFile(name: String, mime: String) =
+        mime.startsWith("video/") || name.substringAfterLast('.', "").lowercase() in VIDEO_EXT
+
+    /**
+     * Every video in a folder the user opened with the system folder picker (subfolders
+     * included), in name order. Files that are also in the library are taken from it, so
+     * they share thumbnails, length and progress. Not on the main thread.
+     */
+    fun loadTree(ctx: Context, tree: Uri): Group {
+        ensureLoaded(ctx)
+        val resolver = ctx.contentResolver
+        val rootId = DocumentsContract.getTreeDocumentId(tree)
+        val title = runCatching {
+            resolver.query(DocumentsContract.buildDocumentUriUsingTree(tree, rootId),
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0) else null
+            }
+        }.getOrNull() ?: rootId.substringAfterLast(':').substringAfterLast('/').ifEmpty { "Folder" }
+        val cols = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE,
+            DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+        )
+        val found = ArrayList<Pair<String, Video>>()
+        fun walk(docId: String, rel: String, depth: Int) {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId)
+            resolver.query(children, cols, null, null, null)?.use { c ->
+                while (c.moveToNext() && found.size < 5000) {
+                    val id = c.getString(0) ?: continue
+                    val name = c.getString(1) ?: continue
+                    if (name.startsWith(".")) continue
+                    val mime = c.getString(2) ?: ""
+                    val relName = if (rel.isEmpty()) name else "$rel/$name"
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (depth < 4) walk(id, relName, depth + 1)
+                        continue
+                    }
+                    if (!isVideoFile(name, mime)) continue
+                    val size = if (c.isNull(3)) -1L else c.getLong(3)
+                    val where = if (rel.isEmpty()) title else "$title/$rel"
+                    found += relName to (video(keyOf(name, size)) ?: Video(
+                        uri = DocumentsContract.buildDocumentUriUsingTree(tree, id),
+                        name = name,
+                        folderId = "",
+                        folder = where,
+                        size = size,
+                        duration = 0,
+                        dateAdded = if (c.isNull(4)) 0 else c.getLong(4) / 1000,
+                        path = where,
+                    ))
+                }
+            }
+        }
+        walk(rootId, "", 0)
+        val sorted = found.sortedWith { a, b -> naturalCompare(a.first, b.first) }.map { it.second }
+        return Group("tree:$tree", title, title, sorted).also { extra[it.id] = it }
+    }
+
+    /** A playlist of files picked in the system file picker, in name order. Not on the main thread. */
+    fun picked(ctx: Context, uris: List<Uri>): Group {
+        ensureLoaded(ctx)
+        val list = uris.map { uri ->
+            val info = describe(ctx, uri)
+            video(info.key) ?: Video(uri, info.name, "", "", info.size, 0, 0)
+        }.distinctBy { it.key }.sortedWith { a, b -> naturalCompare(a.name, b.name) }
+        return Group("picked", "Picked videos", "", list).also { extra[it.id] = it }
     }
 
     // ---------------- grouping by name ----------------

@@ -3,6 +3,7 @@ package dev.videoviewer
 import android.app.RecoverableSecurityException
 import android.content.Intent
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.text.format.Formatter
 import android.widget.Toast
@@ -66,10 +67,10 @@ abstract class ListActivity : AppCompatActivity() {
         val rows = listOfNotNull(
             "Name" to v.name,
             "Folder" to v.path.ifEmpty { v.folder },
-            "Size" to Formatter.formatFileSize(this, v.size),
             if (v.duration > 0) "Length" to formatTime(v.duration) else null,
             if (v.width > 0) "Resolution" to "${v.width} × ${v.height}" else null,
-            "Added" to DateFormat.getDateTimeInstance().format(Date(v.dateAdded * 1000)),
+            if (v.size >= 0) "Size" to Formatter.formatFileSize(this, v.size) else null,
+            if (v.dateAdded > 0) "Added" to DateFormat.getDateTimeInstance().format(Date(v.dateAdded * 1000)) else null,
         )
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.properties)
@@ -79,6 +80,19 @@ abstract class ListActivity : AppCompatActivity() {
     }
 
     private fun confirmDelete(v: Video) {
+        if (DocumentsContract.isDocumentUri(this, v.uri)) {
+            // A file from an opened folder or the picker: not in the media library.
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.delete)
+                .setMessage("Delete \"${v.name}\" from this device?")
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.delete) { _, _ ->
+                    if (runCatching { DocumentsContract.deleteDocument(contentResolver, v.uri) }.getOrDefault(false)) onDeleted(v)
+                    else Toast.makeText(this, "Could not delete", Toast.LENGTH_SHORT).show()
+                }
+                .show()
+            return
+        }
         if (Build.VERSION.SDK_INT >= 30) {
             // The system shows its own confirmation.
             pendingDelete = v
@@ -106,6 +120,7 @@ abstract class ListActivity : AppCompatActivity() {
 
     private fun onDeleted(v: Video) {
         prefs.removeRecent(v.key)
+        Library.forget(v.key)
         Toast.makeText(this, "Deleted", Toast.LENGTH_SHORT).show()
         Library.load(this)
         refresh()

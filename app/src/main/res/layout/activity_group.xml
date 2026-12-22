@@ -30,6 +30,14 @@
             android:ellipsize="end"
             android:maxLines="2"
             android:textAppearance="?attr/textAppearanceTitleLarge" />
+
+        <ImageButton
+            android:id="@+id/playButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/play_folder"
+            android:src="@drawable/ic_play" />
     </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView

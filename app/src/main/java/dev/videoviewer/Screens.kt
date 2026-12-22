@@ -5,6 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.Toast
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
@@ -53,4 +58,28 @@ fun Context.videoRow(v: Video, prefs: Prefs, groupId: String?, subtitle: String 
         onClick = { (this as Activity).openPlayer(v.uri, groupId) },
         onLongClick = onLongClick,
     )
+}
+
+fun Activity.showNetworkDialog() {
+    val input = TextInputEditText(this).apply {
+        hint = "https://example.com/video.m3u8"
+        inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+    }
+    val box = TextInputLayout(this).apply { addView(input) }
+    val wrap = FrameLayout(this).apply {
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        setPadding(pad, pad / 2, pad, 0)
+        addView(box)
+    }
+    MaterialAlertDialogBuilder(this)
+        .setTitle(R.string.network_stream)
+        .setView(wrap)
+        .setNegativeButton(android.R.string.cancel, null)
+        .setPositiveButton("Play") { _, _ ->
+            val url = input.text?.toString()?.trim().orEmpty()
+            val uri = Uri.parse(url)
+            if (Library.isNetwork(uri)) openPlayer(uri)
+            else Toast.makeText(this, "Enter an http(s) or rtsp link", Toast.LENGTH_SHORT).show()
+        }
+        .show()
 }

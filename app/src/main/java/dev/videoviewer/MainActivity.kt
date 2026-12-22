@@ -1,14 +1,12 @@
 package dev.videoviewer
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
-import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,8 +14,6 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 import java.util.concurrent.Executors
 
 class MainActivity : ListActivity() {
@@ -26,14 +22,6 @@ class MainActivity : ListActivity() {
     private lateinit var searchBar: View
     private lateinit var searchInput: EditText
     private var query = ""
-
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) {
-            // Keep access after restart so it can be reopened from Continue watching.
-            runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            openPlayer(uri)
-        }
-    }
 
     private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         reload()
@@ -61,7 +49,7 @@ class MainActivity : ListActivity() {
         })
         findViewById<View>(R.id.searchButton).setOnClickListener { setSearch(true) }
         findViewById<View>(R.id.searchClose).setOnClickListener { setSearch(false) }
-        findViewById<View>(R.id.openButton).setOnClickListener { picker.launch(arrayOf("video/*")) }
+        findViewById<View>(R.id.openButton).setOnClickListener { startActivity(Intent(this, BrowseActivity::class.java)) }
         findViewById<View>(R.id.moreButton).setOnClickListener { showMenu(it) }
         onBackPressedDispatcher.addCallback(this, closeSearch)
         if (!Library.hasPermission(this) && savedInstanceState == null) permission.launch(Library.permissions())
@@ -117,30 +105,6 @@ class MainActivity : ListActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(title)
             .setSingleChoiceItems(options, current) { d, which -> onPick(which); d.dismiss() }
-            .show()
-    }
-
-    private fun showNetworkDialog() {
-        val input = TextInputEditText(this).apply {
-            hint = "https://example.com/video.m3u8"
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val box = TextInputLayout(this).apply { addView(input) }
-        val wrap = FrameLayout(this).apply {
-            val pad = (20 * resources.displayMetrics.density).toInt()
-            setPadding(pad, pad / 2, pad, 0)
-            addView(box)
-        }
-        MaterialAlertDialogBuilder(this)
-            .setTitle(R.string.network_stream)
-            .setView(wrap)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton("Play") { _, _ ->
-                val url = input.text?.toString()?.trim().orEmpty()
-                val uri = Uri.parse(url)
-                if (Library.isNetwork(uri)) openPlayer(uri)
-                else Toast.makeText(this, "Enter an http(s) or rtsp link", Toast.LENGTH_SHORT).show()
-            }
             .show()
     }
 

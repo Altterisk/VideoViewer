@@ -44,4 +44,24 @@
     <string name="audio_track">Audio track</string>
     <string name="subtitles">Subtitles</string>
     <string name="search">Search</string>
+    <string name="browse">Open</string>
+    <string name="play_folder">Play from the first unwatched video</string>
+    <string name="pick_files">Pick videos</string>
+    <string name="pick_files_hint">Choose one or more files. Several play as a playlist, in name order.</string>
+    <string name="open_folder">Open a folder</string>
+    <string name="open_folder_hint">SD card, USB drive or any folder. Plays everything in it, subfolders too.</string>
+    <string name="network_stream_hint">http(s), HLS (.m3u8) or rtsp link</string>
+    <string name="opened_folders">Opened folders</string>
+    <string name="opened_folder_hint">Long-press to remove</string>
+    <string name="remove_folder">Remove from this list?</string>
+    <string name="remove">Remove</string>
+    <string name="folders">Folders</string>
+    <string name="storage">Storage</string>
+    <string name="no_videos_here">No videos in this folder.</string>
+    <string name="folder_unavailable">This folder can\'t be opened any more. Open it again.</string>
+    <string name="loading">Loading…</string>
+    <plurals name="n_videos">
+        <item quantity="one">%d video</item>
+        <item quantity="other">%d videos</item>
+    </plurals>
 </resources>

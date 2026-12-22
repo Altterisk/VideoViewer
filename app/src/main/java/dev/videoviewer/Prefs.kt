@@ -161,6 +161,22 @@ class Prefs(context: Context) {
         sp.edit().putString("recents", arr.toString()).apply()
     }
 
+    // ---- folders opened with the system folder picker ----
+    fun savedFolders(): List<Pair<Uri, String>> {
+        val arr = JSONArray(sp.getString("saved_folders", "[]"))
+        return (0 until arr.length()).map { arr.getJSONObject(it).let { o -> Uri.parse(o.getString("u")) to o.optString("n") } }
+    }
+
+    fun saveFolder(uri: Uri, name: String) = writeFolders(listOf(uri to name) + savedFolders().filter { it.first != uri })
+
+    fun removeFolder(uri: Uri) = writeFolders(savedFolders().filter { it.first != uri })
+
+    private fun writeFolders(list: List<Pair<Uri, String>>) {
+        val arr = JSONArray()
+        list.take(20).forEach { arr.put(JSONObject().put("u", it.first.toString()).put("n", it.second)) }
+        sp.edit().putString("saved_folders", arr.toString()).apply()
+    }
+
     companion object {
         const val MAX_RECENTS = 30
     }

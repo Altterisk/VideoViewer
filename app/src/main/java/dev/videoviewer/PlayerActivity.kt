@@ -288,9 +288,14 @@ class PlayerActivity : AppCompatActivity() {
 
         // Find the group this file belongs to, so the rest of the series plays next.
         Library.ensureLoaded(this)
-        val group = intent.getStringExtra(EXTRA_GROUP)?.let { Library.group(it) }
+        // A file that's alone in its series (or opened from another app or the system picker)
+        // continues with the rest of its folder.
+        val explicit = intent.getStringExtra(EXTRA_GROUP)?.let { Library.group(it) }
             ?.takeIf { g -> g.videos.any { it.key == info.key } }
-            ?: Library.groupOf(info.key)
+        val group = explicit?.takeIf { it.videos.size > 1 }
+            ?: Library.groupOf(info.key)?.takeIf { it.videos.size > 1 }
+            ?: Library.video(info.key)?.let { Library.folderOf(it) }?.takeIf { it.videos.size > 1 }
+            ?: explicit ?: Library.groupOf(info.key)
         val start = group?.videos?.indexOfFirst { it.key == info.key } ?: -1
 
         val list: List<PlayItem>

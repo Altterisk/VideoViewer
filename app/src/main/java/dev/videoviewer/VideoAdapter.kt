@@ -13,6 +13,14 @@ import androidx.recyclerview.widget.RecyclerView
 sealed class Row {
     data class Header(val text: String) : Row()
     data class Action(val text: String, val button: String, val onClick: () -> Unit) : Row()
+    /** A place to go: an icon, a title and a line under it. */
+    data class Nav(
+        val icon: Int,
+        val title: String,
+        val subtitle: String,
+        val onClick: () -> Unit,
+        val onLongClick: (() -> Unit)? = null,
+    ) : Row()
     data class Entry(
         val title: String,
         val subtitle: String,
@@ -36,10 +44,11 @@ class VideoAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         is Row.Header -> 0
         is Row.Action -> 1
         is Row.Entry -> 2
+        is Row.Nav -> 3
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-        val layout = when (viewType) { 0 -> R.layout.item_header; 1 -> R.layout.item_action; else -> R.layout.item_video }
+        val layout = when (viewType) { 0 -> R.layout.item_header; 1 -> R.layout.item_action; 3 -> R.layout.item_nav; else -> R.layout.item_video }
         return object : RecyclerView.ViewHolder(LayoutInflater.from(parent.context).inflate(layout, parent, false)) {}
     }
 
@@ -50,6 +59,16 @@ class VideoAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
             is Row.Action -> {
                 v.findViewById<TextView>(R.id.text).text = r.text
                 v.findViewById<Button>(R.id.button).apply { text = r.button; setOnClickListener { r.onClick() } }
+            }
+            is Row.Nav -> {
+                v.findViewById<ImageView>(R.id.icon).setImageResource(r.icon)
+                v.findViewById<TextView>(R.id.title).text = r.title
+                v.findViewById<TextView>(R.id.subtitle).apply {
+                    text = r.subtitle; visibility = if (r.subtitle.isEmpty()) View.GONE else View.VISIBLE
+                }
+                v.setOnClickListener { r.onClick() }
+                if (r.onLongClick != null) v.setOnLongClickListener { r.onLongClick.invoke(); true }
+                else v.setOnLongClickListener(null)
             }
             is Row.Entry -> {
                 v.findViewById<TextView>(R.id.title).text = r.title
