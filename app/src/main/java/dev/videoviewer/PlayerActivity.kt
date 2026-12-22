@@ -62,11 +62,11 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
+import androidx.media3.ui.TimeBar
 import androidx.media3.ui.TrackSelectionDialogBuilder
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -99,6 +99,11 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var indicatorText: TextView
     private lateinit var indicatorBar: ProgressBar
     private lateinit var holdHint: TextView
+    private lateinit var scrubPreview: View
+    private lateinit var previewImage: ImageView
+    private lateinit var previewTime: TextView
+    private lateinit var framePreview: FramePreview
+    private var timeBar: View? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private val player: ExoPlayer? get() = PlayerHolder.player
@@ -160,6 +165,10 @@ class PlayerActivity : AppCompatActivity() {
         indicatorText = findViewById(R.id.indicatorText)
         indicatorBar = findViewById(R.id.indicatorBar)
         holdHint = findViewById(R.id.holdHint)
+        scrubPreview = findViewById(R.id.scrubPreview)
+        previewImage = findViewById(R.id.previewImage)
+        previewTime = findViewById(R.id.previewTime)
+        framePreview = FramePreview(this) { bmp -> previewImage.setImageBitmap(bmp) }
 
         volumeControlStream = AudioManager.STREAM_MUSIC
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -188,6 +197,7 @@ class PlayerActivity : AppCompatActivity() {
         })
         syncOverlays(false)   // until the controller reports otherwise
         setupGestures()
+        setupTimeBarPreview()
         // The library's own gear menu has a fixed 0.25x-2x speed list: show ours instead.
         playerView.findViewById<View>(androidx.media3.ui.R.id.exo_settings)?.setOnClickListener { showMoreMenu() }
         applySubtitleStyle()
@@ -257,6 +267,7 @@ class PlayerActivity : AppCompatActivity() {
         super.onDestroy()
         runCatching { unregisterReceiver(pipReceiver) }
         handler.removeCallbacksAndMessages(null)
+        framePreview.release()
     }
 
     private fun exit() {
@@ -333,6 +344,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.setShowShuffleButton(many)
         titleText.text = PlayerHolder.currentItem?.name ?: titleText.text
         p.videoSize.takeIf { it.width > 0 }?.let { uiListener.onVideoSizeChanged(it) }
+        framePreview.setSource(PlayerHolder.currentItem?.uri)
         // Show the controls and our buttons together on open; they hide together after the timeout.
         // (Before, our buttons started visible while the controller started hidden, so they stayed.)
         if (!locked && !inPip) playerView.showController()
@@ -353,6 +365,7 @@ class PlayerActivity : AppCompatActivity() {
     private val uiListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             PlayerHolder.currentItem?.let { titleText.text = it.name }
+            framePreview.setSource(PlayerHolder.currentItem?.uri)
             updateStatus()
         }
 
@@ -689,7 +702,7 @@ class PlayerActivity : AppCompatActivity() {
                         Drag.SEEK -> {
                             dragStartPos = p.currentPosition
                             dragTarget = dragStartPos
-                            p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                            previewImage.setImageDrawable(null)
                         }
                         Drag.VOLUME -> dragStartLevel = volumeLevel()
                         Drag.BRIGHTNESS -> dragStartLevel = brightness()
@@ -702,10 +715,10 @@ class PlayerActivity : AppCompatActivity() {
                         // Full screen width = 2 minutes (or the whole video if shorter).
                         val span = minOf(dur, 120_000L)
                         dragTarget = (dragStartPos + (totalX / playerView.width * span).toLong()).coerceIn(0, dur)
-                        p.seekTo(dragTarget)
                         val diff = dragTarget - dragStartPos
-                        showIndicator(0, "${formatTime(dragTarget)}\n${if (diff >= 0) "+" else "−"}${formatTime(abs(diff))}",
-                            dragTarget.toFloat() / dur, autoHide = false)
+                        // Seek once on release; meanwhile show the frame and time near the top.
+                        showPreview(dragTarget, "${formatTime(dragTarget)}  ·  ${if (diff >= 0) "+" else "−"}${formatTime(abs(diff))}",
+                            root.width / 2f, dp(72).toFloat(), above = false)
                     }
                     Drag.VOLUME -> setVolumeLevel(dragStartLevel - totalY / (playerView.height * 0.75f))
                     Drag.BRIGHTNESS -> setBrightness(dragStartLevel - totalY / (playerView.height * 0.75f))
@@ -773,16 +786,73 @@ class PlayerActivity : AppCompatActivity() {
     private fun endGesture() {
         val p = player
         if (drag == Drag.SEEK && p != null) {
-            p.setSeekParameters(SeekParameters.EXACT)
             p.seekTo(dragTarget)
-        }
-        if (drag != Drag.NONE) hideIndicatorSoon()
+            hidePreview()
+        } else if (drag != Drag.NONE) hideIndicatorSoon()
         drag = Drag.NONE
         if (holding) {
             holding = false
             holdHint.visibility = View.GONE
             PlayerHolder.applySpeed(prefs.speed)
         }
+    }
+
+    // ------------------------------------------------------------------ seek preview
+
+    private fun setupTimeBarPreview() {
+        val bar = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_progress) ?: return
+        timeBar = bar
+        (bar as? TimeBar)?.addListener(object : TimeBar.OnScrubListener {
+            override fun onScrubStart(timeBar: TimeBar, position: Long) {
+                previewImage.setImageDrawable(null)
+                onScrubMove(timeBar, position)
+            }
+
+            override fun onScrubMove(timeBar: TimeBar, position: Long) {
+                val p = player ?: return
+                val dur = p.duration.takeIf { it != C.TIME_UNSET && it > 0 } ?: return
+                // Where the finger is on the bar, in root coordinates; the bubble goes above it.
+                val barLoc = IntArray(2).also { bar.getLocationInWindow(it) }
+                val rootLoc = IntArray(2).also { root.getLocationInWindow(it) }
+                val left = barLoc[0] - rootLoc[0] + bar.paddingLeft
+                val width = bar.width - bar.paddingLeft - bar.paddingRight
+                val x = left + width * (position.toFloat() / dur)
+                val top = (barLoc[1] - rootLoc[1]).toFloat()
+                showPreview(position, "${formatTime(position)} / ${formatTime(dur)}", x, top - dp(8), above = true)
+            }
+
+            override fun onScrubStop(timeBar: TimeBar, position: Long, canceled: Boolean) = hidePreview()
+        })
+    }
+
+    /**
+     * Shows the preview bubble centred on [x]. With [above] its bottom edge sits at [y]
+     * (over the time bar, clear of the finger), otherwise its top edge does.
+     */
+    private fun showPreview(position: Long, label: String, x: Float, y: Float, above: Boolean) {
+        previewTime.text = label
+        // Frame box follows the video's shape: 176dp wide for landscape, 120dp tall for portrait.
+        val lp = previewImage.layoutParams
+        if (videoW > 0 && videoH > 0 && videoH > videoW) {
+            lp.height = dp(120); lp.width = (dp(120) * videoW / videoH)
+        } else {
+            lp.width = dp(176)
+            lp.height = if (videoW > 0 && videoH > 0) (dp(176) * videoH / videoW).coerceAtMost(dp(132)) else dp(99)
+        }
+        previewImage.layoutParams = lp
+        scrubPreview.visibility = View.VISIBLE
+        scrubPreview.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val w = scrubPreview.measuredWidth
+        val h = scrubPreview.measuredHeight
+        val margin = dp(8)
+        scrubPreview.translationX = (x - w / 2f).coerceIn(margin.toFloat(), (root.width - w - margin).toFloat().coerceAtLeast(margin.toFloat()))
+        scrubPreview.translationY = (if (above) y - h else y).coerceAtLeast(margin.toFloat())
+        framePreview.request(position)
+    }
+
+    private fun hidePreview() {
+        framePreview.cancel()
+        scrubPreview.visibility = View.GONE
     }
 
     private fun togglePlay() {
