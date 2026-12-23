@@ -66,4 +66,15 @@
             app:key="unhide_folders" app:title="Unhide all folders"
             app:summary="Show folders hidden with a long press again" app:iconSpaceReserved="false" />
     </PreferenceCategory>
+    <PreferenceCategory app:title="About" app:iconSpaceReserved="false">
+        <SwitchPreferenceCompat
+            app:key="check_updates" app:title="Check for updates automatically"
+            app:summary="Once a day, from the GitHub releases"
+            app:defaultValue="true" app:iconSpaceReserved="false" />
+        <Preference app:key="check_now" app:title="Check for updates" app:iconSpaceReserved="false" />
+        <Preference app:key="changelog" app:title="Change log" app:summary="What changed in each version" app:iconSpaceReserved="false" />
+        <Preference app:key="crash_logs" app:title="Crash logs" app:iconSpaceReserved="false" />
+        <Preference app:key="report_bug" app:title="Report a bug or request a feature" app:summary="Opens GitHub issues" app:iconSpaceReserved="false" />
+        <Preference app:key="source" app:title="Source code" app:summary="github.com/Altterisk/VideoViewer · GPL-3.0" app:iconSpaceReserved="false" />
+    </PreferenceCategory>
 </PreferenceScreen>

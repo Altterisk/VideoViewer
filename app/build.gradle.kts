@@ -11,8 +11,8 @@ android {
         applicationId = "dev.videoviewer"
         minSdk = 24
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.1.0"
+        versionCode = 6
+        versionName = "1.2.0"
     }
 
     buildTypes {
@@ -31,7 +31,15 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/changelog"))
 }
+
+// CHANGELOG.md at the repo root is bundled so the app can show it offline.
+val copyChangelog = tasks.register<Copy>("copyChangelog") {
+    from(rootProject.file("CHANGELOG.md"))
+    into(layout.buildDirectory.dir("generated/changelog"))
+}
+tasks.named("preBuild") { dependsOn(copyChangelog) }
 
 dependencies {
     val media3 = "1.5.1"

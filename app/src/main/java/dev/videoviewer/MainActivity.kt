@@ -53,6 +53,7 @@ class MainActivity : ListActivity() {
         findViewById<View>(R.id.moreButton).setOnClickListener { showMenu(it) }
         onBackPressedDispatcher.addCallback(this, closeSearch)
         if (!Library.hasPermission(this) && savedInstanceState == null) permission.launch(Library.permissions())
+        if (savedInstanceState == null) About.onLaunch(this)
     }
 
     override fun onResume() {

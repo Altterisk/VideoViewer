@@ -1,0 +1,29 @@
+# Change log
+
+## 1.2.0 (2026-12-23)
+
+- **Check for updates:** the app looks for a new release once a day (can be turned off) and can download and install it for you. Or check any time in Settings → About
+- **What's new:** after an update the app shows what changed; the full change log is in Settings → About
+- **Crash logs:** if the app closes unexpectedly, it saves what went wrong and offers to report it on GitHub next time you open it. You see the report before anything is sent
+- **About** section in Settings: version, report a bug, source code
+
+## 1.1.0 (2026-12-22)
+
+- **Folder browser:** the open button shows your phone storage (and SD card) folder by folder, with a ▶ button to play a folder from its first unwatched video
+- **Play a whole folder:** open any folder, including ones outside the media library, and play its videos as one playlist
+- **Pick several files** and they play in order as a playlist
+- **Next episode for a single file:** a video opened on its own continues with the rest of its folder
+- **Opened folders** are remembered on the start page, with your progress
+
+## 1.0.0 (2026-12-22)
+
+First release.
+
+- Playback speed 0.25× – 4× with clean audio (keep voice pitch on or off), plus press-and-hold fast playback
+- Timeline preview: frame and exact time above your finger while seeking
+- Double-tap to skip (adjustable), swipe for seek, volume (up to 200%) and brightness
+- Resumes every video where you stopped; "Continue watching"
+- Groups videos into series by file name and plays the next episode automatically
+- Background play, picture-in-picture, A-B repeat, sleep timer, equalizer
+- Subtitles (embedded or your own .srt / .vtt / .ass), audio tracks, screen lock, screenshots
+- Search, sort, folder view; opens files and stream links (HLS) from other apps

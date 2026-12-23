@@ -38,6 +38,27 @@ class Prefs(context: Context) {
     val subtitleScale: Float get() = sp.getString("subtitle_size", "1.0")?.toFloatOrNull() ?: 1f
     val subtitleBackground: Boolean get() = sp.getBoolean("subtitle_background", false)
 
+    // ---- updates, change log, crash logs ----
+    val autoUpdateCheck: Boolean get() = sp.getBoolean("check_updates", true)
+
+    var lastUpdateCheck: Long
+        get() = sp.getLong("last_update_check", 0L)
+        set(v) = sp.edit().putLong("last_update_check", v).apply()
+
+    /** A version the user chose to skip in the automatic update prompt. */
+    var skippedVersion: String?
+        get() = sp.getString("skipped_version", null)
+        set(v) = sp.edit().putString("skipped_version", v).apply()
+
+    /** The version that last ran, to show what's new once after an update. */
+    var lastVersion: String?
+        get() = sp.getString("last_version", null)
+        set(v) = sp.edit().putString("last_version", v).apply()
+
+    var lastSeenCrash: Long
+        get() = sp.getLong("last_seen_crash", 0L)
+        set(v) = sp.edit().putLong("last_seen_crash", v).apply()
+
     var backgroundPlay: Boolean
         get() = sp.getBoolean("background_play", false)
         set(v) = sp.edit().putBoolean("background_play", v).apply()
