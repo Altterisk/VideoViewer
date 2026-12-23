@@ -30,6 +30,8 @@ It has every feature I could think of that a video player should have, without g
 - Groups videos into series by file name and plays the next episode automatically
 - Watched marks and progress bars in the library
 - Search, sort, folder view and hidden folders
+- Built-in folder browser for phone storage and SD card: play a whole folder, or pick several files to play as a playlist
+- A video opened on its own continues with the next one in its folder
 - Background play with a media notification, and picture-in-picture
 - A-B repeat and sleep timer
 - Equalizer presets, bass boost and virtualizer
@@ -39,11 +41,15 @@ It has every feature I could think of that a video player should have, without g
 - Frame screenshots, clock and battery while playing
 - Opens videos and stream links (including HLS) from other apps, or a URL you paste
 - Share, view properties of, or delete videos
-- No ads, no tracking, no internet needed for local videos
+- Updates itself: checks GitHub for a new release once a day, shows what's new and installs it in the app (can be turned off)
+- Crash logs you can view, copy or report on GitHub; nothing is sent unless you choose to
+- No ads, no tracking, no internet needed for local videos. The only connection the app makes on its own is the update check
 
 ## Download
 
 Get `VideoViewer.apk` from the [latest release](https://github.com/Altterisk/VideoViewer/releases/latest) and open it on your phone. Android will ask you to allow installing apps from that source. Requires Android 7.0 or newer.
+
+After that the app tells you when a new version is out and installs it for you, keeping your progress and settings. What changed in each version is in the [change log](CHANGELOG.md).
 
 ## Build
 
