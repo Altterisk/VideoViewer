@@ -97,7 +97,8 @@ object PlayerHolder {
         p.addListener(listener)
         p.pauseAtEndOfMediaItems = !prefs.autoplayNext
         currentIndex = -1
-        p.setMediaItems(list.map { mediaItemFor(it) }, startIndex, startPos)
+        val folders = HashMap<String, List<Pair<String, Uri>>>()
+        p.setMediaItems(list.map { mediaItemFor(it, folders) }, startIndex, startPos)
         applySpeed(prefs.speed)
         p.prepare()
         attachEffects(p.audioSessionId)
@@ -137,18 +138,21 @@ object PlayerHolder {
 
     // ---------------------------------------------------------------- media items, subtitles
 
-    private fun mediaItemFor(item: PlayItem): MediaItem {
+    /** [folders] caches folder listings for the subtitle lookup across one playlist. */
+    private fun mediaItemFor(item: PlayItem, folders: MutableMap<String, List<Pair<String, Uri>>>): MediaItem {
         val b = MediaItem.Builder().setUri(item.uri).setMediaId(item.key)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringBeforeLast('.')).build())
-        prefs.subtitle(item.key)?.let { (uri, name) ->
-            b.setSubtitleConfigurations(listOf(
-                MediaItem.SubtitleConfiguration.Builder(uri)
-                    .setMimeType(subtitleMime(name))
-                    .setLabel(name)
-                    .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
-                    .build()
-            ))
-        }
+        // A subtitle file the user chose comes first, then same-named files next to the video ("Show.vtt", "Show.en.srt").
+        val subs = ArrayList<Pair<Uri, String>>()
+        prefs.subtitle(item.key)?.let { (uri, name) -> subs += uri to name }
+        for (s in Sidecars.find(app, item.uri, item.name, folders)) if (subs.none { it.first == s.uri }) subs += s.uri to s.name
+        if (subs.isNotEmpty()) b.setSubtitleConfigurations(subs.mapIndexed { i, (uri, name) ->
+            MediaItem.SubtitleConfiguration.Builder(uri)
+                .setMimeType(subtitleMime(name))
+                .setLabel(name)
+                .setSelectionFlags(if (i == 0) C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
+        })
         return b.build()
     }
 
@@ -167,7 +171,8 @@ object PlayerHolder {
         val pos = p.currentPosition
         // replaceMediaItem() keeps the old source when only the subtitles differ (same video URI),
         // so the new subtitle would never load: rebuild the playlist at the same spot instead.
-        p.setMediaItems(items.map { mediaItemFor(it) }, i, pos)
+        val folders = HashMap<String, List<Pair<String, Uri>>>()
+        p.setMediaItems(items.map { mediaItemFor(it, folders) }, i, pos)
         p.prepare()
     }
 

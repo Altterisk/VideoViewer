@@ -1,5 +1,9 @@
 # Change log
 
+## 1.2.1 (2026-12-24)
+
+- **Subtitles load by themselves:** a subtitle file next to the video with the same name (`Show.srt`, `Show.vtt`, or with a language like `Show.en.srt`) is turned on automatically. Works for opened folders and the library; a subtitle you picked yourself still comes first
+
 ## 1.2.0 (2026-12-23)
 
 - **Check for updates:** the app looks for a new release once a day (can be turned off) and can download and install it for you. Or check any time in Settings → About
