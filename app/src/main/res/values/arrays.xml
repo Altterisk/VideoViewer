@@ -12,10 +12,4 @@
     <string-array name="hold_values">
         <item>0</item><item>1.5</item><item>2</item><item>3</item><item>4</item>
     </string-array>
-    <string-array name="subtitle_size_entries">
-        <item>Smallest</item><item>Small</item><item>Normal</item><item>Large</item><item>Largest</item>
-    </string-array>
-    <string-array name="subtitle_size_values">
-        <item>0.7</item><item>0.85</item><item>1.0</item><item>1.3</item><item>1.6</item>
-    </string-array>
 </resources>

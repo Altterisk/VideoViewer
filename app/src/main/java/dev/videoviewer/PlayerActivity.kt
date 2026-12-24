@@ -395,6 +395,9 @@ class PlayerActivity : AppCompatActivity() {
             speedListener?.invoke(params.speed)
         }
 
+        // Runs after the player view's own listener (added first), so it can replace the cues it just showed.
+        override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) = showCues(cueGroup.cues)
+
         override fun onPlayerError(error: PlaybackException) {
             Toast.makeText(this@PlayerActivity, getString(R.string.cannot_open) + "\n" + error.errorCodeName,
                 Toast.LENGTH_LONG).show()
@@ -446,6 +449,8 @@ class PlayerActivity : AppCompatActivity() {
             add(getString(R.string.subtitles)) { showTracks(C.TRACK_TYPE_TEXT, getString(R.string.subtitles)) }
         }
         add(getString(R.string.load_subtitle)) { subtitlePicker.launch(arrayOf("*/*")) }
+        add(getString(R.string.subtitle_settings) + PlayerHolder.currentItem?.key?.let { k ->
+            prefs.subtitleDelay(k).takeIf { it != 0L }?.let { "   timing %+.1f s".format(it / 1000f) } }.orEmpty()) { showSubtitleSettings() }
         val a = PlayerHolder.abA; val b = PlayerHolder.abB
         add(getString(R.string.ab_repeat) + when {
             a < 0 -> "   set A here"
@@ -568,18 +573,31 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun applySubtitleStyle() {
-        playerView.subtitleView?.apply {
-            setApplyEmbeddedFontSizes(false)
-            setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * prefs.subtitleScale)
-            setStyle(CaptionStyleCompat(
-                Color.WHITE,
-                if (prefs.subtitleBackground) 0x99000000.toInt() else Color.TRANSPARENT,
-                Color.TRANSPARENT,
-                CaptionStyleCompat.EDGE_TYPE_OUTLINE,
-                Color.BLACK,
-                null,
-            ))
-        }
+        SubtitleDialog.applyStyle(playerView.subtitleView, prefs)
+        player?.let { showCues(it.currentCues.cues) }
+    }
+
+    /** With the file's own styles off, its placement goes too, so the height setting places every line. */
+    private fun showCues(cues: List<androidx.media3.common.text.Cue>) {
+        if (prefs.subFileStyles) { playerView.subtitleView?.setCues(cues); return }
+        playerView.subtitleView?.setCues(cues.map { c ->
+            if (c.bitmap != null) c else c.buildUpon()
+                .setLine(androidx.media3.common.text.Cue.DIMEN_UNSET, androidx.media3.common.text.Cue.TYPE_UNSET)
+                .setLineAnchor(androidx.media3.common.text.Cue.TYPE_UNSET)
+                .setPosition(androidx.media3.common.text.Cue.DIMEN_UNSET)
+                .setPositionAnchor(androidx.media3.common.text.Cue.TYPE_UNSET)
+                .setSize(androidx.media3.common.text.Cue.DIMEN_UNSET)
+                .setTextAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+                .build()
+        })
+    }
+
+    private fun showSubtitleSettings() {
+        val key = PlayerHolder.currentItem?.key
+        SubtitleDialog.show(this, prefs, key, key != null && PlayerHolder.hasSubtitleFile(key),
+            onStyle = { applySubtitleStyle() },
+            onTiming = { PlayerHolder.reloadCurrent() },
+            onDismiss = { hideSystemBars() }).immersive()
     }
 
     override fun onResume() {

@@ -35,8 +35,39 @@ class Prefs(context: Context) {
     val longPressVibrate: Boolean get() = sp.getBoolean("long_press_vibrate", true)
     val showStatus: Boolean get() = sp.getBoolean("show_status", true)
     val rememberBrightness: Boolean get() = sp.getBoolean("remember_brightness", false)
-    val subtitleScale: Float get() = sp.getString("subtitle_size", "1.0")?.toFloatOrNull() ?: 1f
-    val subtitleBackground: Boolean get() = sp.getBoolean("subtitle_background", false)
+
+    // ---- subtitle style (set in the player's subtitle settings; the old Settings values are the defaults) ----
+    var subScale: Float
+        get() = sp.getFloat("sub_scale", sp.getString("subtitle_size", "1.0")?.toFloatOrNull() ?: 1f)
+        set(v) = sp.edit().putFloat("sub_scale", v).apply()
+    /** Background box opacity, 0..100. */
+    var subBackground: Int
+        get() = sp.getInt("sub_bg_opacity", if (sp.getBoolean("subtitle_background", false)) 60 else 0)
+        set(v) = sp.edit().putInt("sub_bg_opacity", v).apply()
+    /** Index into the text colors of the subtitle settings. */
+    var subColor: Int
+        get() = sp.getInt("sub_color", 0)
+        set(v) = sp.edit().putInt("sub_color", v).apply()
+    /** Index into the edge styles of the subtitle settings. */
+    var subEdge: Int
+        get() = sp.getInt("sub_edge", 0)
+        set(v) = sp.edit().putInt("sub_edge", v).apply()
+    var subBold: Boolean
+        get() = sp.getBoolean("sub_bold", false)
+        set(v) = sp.edit().putBoolean("sub_bold", v).apply()
+    /** Height above the bottom of the video, in percent of its height. */
+    var subPosition: Int
+        get() = sp.getInt("sub_position", 8)
+        set(v) = sp.edit().putInt("sub_position", v).apply()
+    /** Colors, fonts and positions written in the subtitle file (.ass). */
+    var subFileStyles: Boolean
+        get() = sp.getBoolean("sub_file_styles", true)
+        set(v) = sp.edit().putBoolean("sub_file_styles", v).apply()
+
+    fun resetSubtitleStyle() {
+        sp.edit().remove("sub_scale").remove("sub_bg_opacity").remove("sub_color").remove("sub_edge").remove("sub_bold")
+            .remove("sub_position").remove("sub_file_styles").remove("subtitle_size").remove("subtitle_background").apply()
+    }
 
     // ---- updates, change log, crash logs ----
     val autoUpdateCheck: Boolean get() = sp.getBoolean("check_updates", true)
@@ -101,6 +132,13 @@ class Prefs(context: Context) {
         val v = progress.getString("sub:$key", null) ?: return null
         val i = v.indexOf('\n')
         return if (i < 0) null else Uri.parse(v.substring(0, i)) to v.substring(i + 1)
+    }
+
+    /** Subtitle timing for a video in milliseconds; positive shows them later. */
+    fun subtitleDelay(key: String): Long = progress.getLong("subdelay:$key", 0L)
+
+    fun setSubtitleDelay(key: String, ms: Long) {
+        progress.edit().apply { if (ms == 0L) remove("subdelay:$key") else putLong("subdelay:$key", ms) }.apply()
     }
 
     fun setSubtitle(key: String, uri: Uri, name: String) {

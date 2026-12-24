@@ -35,7 +35,7 @@ It has every feature I could think of that a video player should have, without g
 - Background play with a media notification, and picture-in-picture
 - A-B repeat and sleep timer
 - Equalizer presets, bass boost and virtualizer
-- Subtitles: embedded tracks or your own .srt / .vtt / .ass file, adjustable size
+- Subtitles: embedded tracks or .srt / .vtt / .ass files, loaded automatically when named like the video. Adjust timing, size, color, outline, background and position while you watch
 - Audio track selection, repeat and shuffle
 - Screen lock, Fit / Crop / Stretch, pinch to zoom, rotation modes
 - Frame screenshots, clock and battery while playing

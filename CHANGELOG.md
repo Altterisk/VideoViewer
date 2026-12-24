@@ -1,7 +1,11 @@
 # Change log
 
-## 1.2.1 (2026-12-24)
+## 1.3.0 (2026-12-24)
 
+- **Subtitle settings** in the player (⋮ → Subtitle settings), changed live while the video plays:
+  - **Timing:** move subtitles earlier or later in 0.1 s or 1 s steps, remembered for each video (for subtitle files)
+  - **Size**, **height above the bottom**, **background** opacity, **text color**, **edge** (outline, shadow or none) and **bold**
+  - Use or ignore the colors and positions written in the subtitle file
 - **Subtitles load by themselves:** a subtitle file next to the video with the same name (`Show.srt`, `Show.vtt`, or with a language like `Show.en.srt`) is turned on automatically. Works for opened folders and the library; a subtitle you picked yourself still comes first
 
 ## 1.2.0 (2026-12-23)

@@ -77,7 +77,13 @@ object PlayerHolder {
         app = ctx.applicationContext
         prefs = Prefs(app)
         items = list
-        val p = ExoPlayer.Builder(app, DefaultRenderersFactory(app).setEnableDecoderFallback(true))
+        val renderers = object : DefaultRenderersFactory(app) {
+            override fun buildTextRenderers(context: Context, output: androidx.media3.exoplayer.text.TextOutput,
+                                            outputLooper: android.os.Looper, extensionRendererMode: Int,
+                                            out: java.util.ArrayList<androidx.media3.exoplayer.Renderer>) =
+                SubtitleSources.textRenderers(output, outputLooper, out)
+        }.setEnableDecoderFallback(true)
+        val p = ExoPlayer.Builder(app, renderers)
             .setSeekBackIncrementMs(prefs.skipMs)
             .setSeekForwardIncrementMs(prefs.skipMs)
             .setAudioAttributes(
@@ -98,7 +104,7 @@ object PlayerHolder {
         p.pauseAtEndOfMediaItems = !prefs.autoplayNext
         currentIndex = -1
         val folders = HashMap<String, List<Pair<String, Uri>>>()
-        p.setMediaItems(list.map { mediaItemFor(it, folders) }, startIndex, startPos)
+        p.setMediaSources(list.map { sourceFor(it, folders) }, startIndex, startPos)
         applySpeed(prefs.speed)
         p.prepare()
         attachEffects(p.audioSessionId)
@@ -138,22 +144,24 @@ object PlayerHolder {
 
     // ---------------------------------------------------------------- media items, subtitles
 
+    /** Videos (by key) that have subtitle files, which the timing setting applies to. */
+    private val withSubtitleFiles = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun hasSubtitleFile(key: String) = key in withSubtitleFiles
+
     /** [folders] caches folder listings for the subtitle lookup across one playlist. */
-    private fun mediaItemFor(item: PlayItem, folders: MutableMap<String, List<Pair<String, Uri>>>): MediaItem {
-        val b = MediaItem.Builder().setUri(item.uri).setMediaId(item.key)
+    @OptIn(UnstableApi::class)
+    private fun sourceFor(item: PlayItem, folders: MutableMap<String, List<Pair<String, Uri>>>): androidx.media3.exoplayer.source.MediaSource {
+        val video = MediaItem.Builder().setUri(item.uri).setMediaId(item.key)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(item.name.substringBeforeLast('.')).build())
+            .build()
         // A subtitle file the user chose comes first, then same-named files next to the video ("Show.vtt", "Show.en.srt").
         val subs = ArrayList<Pair<Uri, String>>()
         prefs.subtitle(item.key)?.let { (uri, name) -> subs += uri to name }
         for (s in Sidecars.find(app, item.uri, item.name, folders)) if (subs.none { it.first == s.uri }) subs += s.uri to s.name
-        if (subs.isNotEmpty()) b.setSubtitleConfigurations(subs.mapIndexed { i, (uri, name) ->
-            MediaItem.SubtitleConfiguration.Builder(uri)
-                .setMimeType(subtitleMime(name))
-                .setLabel(name)
-                .setSelectionFlags(if (i == 0) C.SELECTION_FLAG_DEFAULT else 0)
-                .build()
-        })
-        return b.build()
+        if (subs.isNotEmpty()) withSubtitleFiles += item.key else withSubtitleFiles -= item.key
+        val files = subs.mapIndexed { i, (uri, name) -> SubtitleSources.File(uri, name, subtitleMime(name), i == 0) }
+        return SubtitleSources.build(app, video, files, prefs.subtitleDelay(item.key))
     }
 
     fun subtitleMime(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
@@ -172,7 +180,7 @@ object PlayerHolder {
         // replaceMediaItem() keeps the old source when only the subtitles differ (same video URI),
         // so the new subtitle would never load: rebuild the playlist at the same spot instead.
         val folders = HashMap<String, List<Pair<String, Uri>>>()
-        p.setMediaItems(items.map { mediaItemFor(it, folders) }, i, pos)
+        p.setMediaSources(items.map { sourceFor(it, folders) }, i, pos)
         p.prepare()
     }
 

@@ -53,13 +53,10 @@
         <SwitchPreferenceCompat
             app:key="remember_brightness" app:title="Remember brightness" app:summary="Off = follow the system brightness for each video"
             app:defaultValue="false" app:iconSpaceReserved="false" />
-        <ListPreference
-            app:key="subtitle_size" app:title="Subtitle size"
-            app:entries="@array/subtitle_size_entries" app:entryValues="@array/subtitle_size_values"
-            app:defaultValue="1.0" app:useSimpleSummaryProvider="true" app:iconSpaceReserved="false" />
-        <SwitchPreferenceCompat
-            app:key="subtitle_background" app:title="Subtitle background box"
-            app:defaultValue="false" app:iconSpaceReserved="false" />
+        <Preference
+            app:key="subtitle_hint" app:title="Subtitle size, color, position and timing"
+            app:summary="In the player: ⋮ → Subtitle settings, so you see the change as you make it"
+            app:selectable="false" app:iconSpaceReserved="false" />
     </PreferenceCategory>
     <PreferenceCategory app:title="Library" app:iconSpaceReserved="false">
         <Preference
