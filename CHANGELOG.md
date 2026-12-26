@@ -1,5 +1,10 @@
 # Change log
 
+## 1.3.1 (2026-12-26)
+
+- **Fixed:** double-tapping the left or right side while the controls are showing no longer hits the lock, rotate, fit, picture-in-picture or screenshot button: it skips back or forward as everywhere else. A single tap still presses the button
+- When the screen is locked, tapping it says how to unlock instead of seeming to do nothing
+
 ## 1.3.0 (2026-12-24)
 
 - **Subtitle settings** in the player (⋮ → Subtitle settings), changed live while the video plays:

@@ -204,14 +204,14 @@ class PlayerActivity : AppCompatActivity() {
 
         findViewById<View>(R.id.backButton).setOnClickListener { exit() }
         findViewById<View>(R.id.moreButton).setOnClickListener { showMoreMenu() }
-        findViewById<View>(R.id.lockButton).setOnClickListener { setLocked(true) }
+        findViewById<View>(R.id.lockButton).sideButton(-1) { setLocked(true) }
         unlockButton.setOnClickListener { setLocked(false) }
-        findViewById<View>(R.id.rotateButton).setOnClickListener { cycleRotation() }
-        findViewById<View>(R.id.resizeButton).setOnClickListener { cycleResize() }
-        findViewById<View>(R.id.shotButton).setOnClickListener { takeScreenshot() }
+        findViewById<View>(R.id.rotateButton).sideButton(1) { cycleRotation() }
+        findViewById<View>(R.id.resizeButton).sideButton(1) { cycleResize() }
+        findViewById<View>(R.id.shotButton).sideButton(1) { takeScreenshot() }
         findViewById<View>(R.id.pipButton).apply {
             visibility = if (pipSupported()) View.VISIBLE else View.GONE
-            setOnClickListener { enterPip() }
+            sideButton(1) { enterPip() }
         }
         abChip.setOnClickListener { PlayerHolder.clearAB(); updateStatus(); toast("A-B repeat off") }
 
@@ -653,6 +653,7 @@ class PlayerActivity : AppCompatActivity() {
     private var ignoreDrag = false
     private var tapSide = 0            // -1 left, 1 right during a multi-tap seek
     private var tapUntil = 0L
+    private var lockedHintAt = 0L
     private var tapTotal = 0L
     private var suppressSingleTap = false
     private var scaling = false
@@ -670,6 +671,16 @@ class PlayerActivity : AppCompatActivity() {
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 // Taps that keep coming during a double-tap seek add another skip each.
                 val side = sideOf(e.x)
+                lastVideoTapAt = System.currentTimeMillis()
+                lastVideoTapSide = side
+                val pending = pendingButton
+                if (pending != null && side != 0 && side == pendingButtonSide) {
+                    // First tap hit a side button, this one the video beside it: a double tap.
+                    handler.removeCallbacks(pending); pendingButton = null
+                    startSkip(side)
+                    suppressSingleTap = true
+                    return true
+                }
                 if (System.currentTimeMillis() < tapUntil && side != 0 && side == tapSide) {
                     doubleTapSeek(side)
                     suppressSingleTap = true
@@ -689,8 +700,7 @@ class PlayerActivity : AppCompatActivity() {
                     if (prefs.doubleTapCenter) togglePlay()
                     else if (playerView.isControllerFullyVisible) playerView.hideController() else playerView.showController()
                 } else {
-                    if (System.currentTimeMillis() >= tapUntil || side != tapSide) tapTotal = 0
-                    doubleTapSeek(side)
+                    startSkip(side)
                 }
                 return true
             }
@@ -762,7 +772,12 @@ class PlayerActivity : AppCompatActivity() {
 
         playerView.setOnTouchListener { _, ev ->
             if (locked) {
-                if (ev.actionMasked == MotionEvent.ACTION_UP) flashUnlock()
+                if (ev.actionMasked == MotionEvent.ACTION_UP) {
+                    flashUnlock()
+                    // Taps that would normally do something: say why nothing happens.
+                    val now = System.currentTimeMillis()
+                    if (now - lockedHintAt > 4000) { lockedHintAt = now; toast(getString(R.string.locked_tap_hint)) }
+                }
                 return@setOnTouchListener true
             }
             scale.onTouchEvent(ev)
@@ -773,6 +788,44 @@ class PlayerActivity : AppCompatActivity() {
             }
             true
         }
+    }
+
+    // The lock button (left) and rotate/fit/PiP/screenshot (right) sit where people double-tap to skip.
+    // A tap on one waits for the double-tap time: a second tap on it or on the video beside it makes the
+    // pair a skip instead, and taps during a skip keep skipping.
+    private var pendingButton: Runnable? = null
+    private var pendingButtonSide = 0
+    private var lastVideoTapAt = 0L
+    private var lastVideoTapSide = 0
+
+    private fun View.sideButton(side: Int, action: () -> Unit) = setOnClickListener {
+        val now = System.currentTimeMillis()
+        val window = android.view.ViewConfiguration.getDoubleTapTimeout()
+        val pending = pendingButton
+        when {
+            now < tapUntil && side == tapSide -> doubleTapSeek(side)
+            pending != null && pendingButtonSide == side -> {
+                handler.removeCallbacks(pending); pendingButton = null
+                startSkip(side)
+            }
+            now - lastVideoTapAt < window && lastVideoTapSide == side -> {
+                suppressSingleTap = true   // the video's tap was the first half of this double tap
+                startSkip(side)
+            }
+            else -> {
+                pending?.let { handler.removeCallbacks(it) }
+                val r = Runnable { pendingButton = null; action() }
+                pendingButton = r
+                pendingButtonSide = side
+                handler.postDelayed(r, window.toLong())
+            }
+        }
+    }
+
+    /** A new double-tap skip (as opposed to another tap in a running one). */
+    private fun startSkip(side: Int) {
+        if (System.currentTimeMillis() >= tapUntil || side != tapSide) tapTotal = 0
+        doubleTapSeek(side)
     }
 
     private fun sideOf(x: Float): Int {
