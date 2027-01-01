@@ -7,6 +7,8 @@ import android.net.Uri
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -20,6 +22,13 @@ fun Activity.openPlayer(uri: Uri, groupId: String? = null) {
     startActivity(Intent(this, PlayerActivity::class.java).setData(uri)
         .putExtra(PlayerActivity.EXTRA_GROUP, groupId)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+}
+
+/** Pull-to-refresh spinner in the app's colors; [onPull] runs when the list is pulled down past its top. */
+fun SwipeRefreshLayout.onPull(onPull: () -> Unit) {
+    setColorSchemeColors(MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimary))
+    setProgressBackgroundColorSchemeColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurfaceContainerHigh))
+    setOnRefreshListener(onPull)
 }
 
 /** Pads the screen root for the status and navigation bars (the app draws edge to edge). */

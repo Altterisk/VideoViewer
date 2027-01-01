@@ -4,8 +4,10 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -13,6 +15,8 @@ import android.provider.OpenableColumns
 import androidx.core.content.ContextCompat
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 data class Video(
     val uri: Uri,
@@ -188,6 +192,44 @@ object Library {
     }
 
     fun isPrimaryVolume(volume: String) = volume == "external_primary" || volume.startsWith("/storage/emulated")
+
+    /**
+     * Asks the system to index these folders again, so videos copied in (or removed) since show up
+     * without waiting for it. [dirs] are (volume, dir) pairs as in [Video]. Waits for the scan, at most
+     * 10 s. Not on the main thread.
+     */
+    fun rescan(ctx: Context, dirs: Collection<Pair<String, String>>) {
+        val paths = LinkedHashSet<String>()
+        for ((vol, dir) in dirs) {
+            val root = volumeRoot(ctx, vol) ?: continue
+            val folder = if (dir.isEmpty()) root else File(root, dir)
+            if (Build.VERSION.SDK_INT >= 29) {
+                // Android 10+ scans a folder with everything under it: never the whole volume.
+                if (dir.isNotEmpty()) paths += folder.path
+            } else {
+                // The older scanner does not look inside a folder: give it the files, and the ones it
+                // knows about there so deleted files are dropped.
+                folder.listFiles()?.filter { it.isFile && isVideoFile(it.name, "") }?.forEach { paths += it.path }
+                videos.filter { it.volume == vol && it.dir == dir }.forEach { paths += File(folder, it.name).path }
+            }
+        }
+        if (paths.isEmpty()) return
+        val done = CountDownLatch(paths.size)
+        runCatching {
+            MediaScannerConnection.scanFile(ctx.applicationContext, paths.toTypedArray(), null) { _, _ -> done.countDown() }
+            done.await(10, TimeUnit.SECONDS)
+        }
+    }
+
+    /** Where a volume is mounted, or null if that can't be told (an SD card on Android 10). */
+    private fun volumeRoot(ctx: Context, volume: String): File? = when {
+        Build.VERSION.SDK_INT < 29 -> File(volume)
+        Build.VERSION.SDK_INT >= 30 -> runCatching {
+            ctx.getSystemService(StorageManager::class.java).storageVolumes.firstOrNull { it.mediaStoreVolumeName == volume }?.directory
+        }.getOrNull()
+        isPrimaryVolume(volume) -> @Suppress("DEPRECATION") Environment.getExternalStorageDirectory()
+        else -> null
+    }
 
     // ---------------- folders and files from the system picker ----------------
 

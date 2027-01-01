@@ -1,11 +1,13 @@
 package dev.videoviewer
 
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import java.util.concurrent.Executors
 
 /** The videos of one group, in play order. */
@@ -13,6 +15,7 @@ class GroupActivity : ListActivity() {
     private val adapter = VideoAdapter()
     private val io = Executors.newSingleThreadExecutor()
     private var loading = false
+    private lateinit var swipe: SwipeRefreshLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,6 +27,8 @@ class GroupActivity : ListActivity() {
             itemAnimator = null
             adapter = this@GroupActivity.adapter
         }
+        swipe = findViewById(R.id.swipe)
+        swipe.onPull { pullRefresh() }
     }
 
     override fun onResume() {
@@ -34,6 +39,28 @@ class GroupActivity : ListActivity() {
     override fun onDestroy() {
         super.onDestroy()
         io.shutdown()
+    }
+
+    /**
+     * Pulled down: an opened folder is read again; otherwise the system looks at the folders these
+     * videos are in again (new or removed videos) and the library reloads.
+     */
+    private fun pullRefresh() {
+        val id = intent.getStringExtra(EXTRA_GROUP) ?: ""
+        val tree = id.startsWith("tree:")
+        val dirs = if (tree) emptyList() else Library.group(id)?.videos.orEmpty()
+            .filter { it.volume.isNotEmpty() }.map { it.volume to it.dir }.distinct().take(5)
+        io.execute {
+            if (dirs.isNotEmpty()) Library.rescan(this, dirs)
+            Library.load(this)
+            val ok = !tree || runCatching { Library.loadTree(this, Uri.parse(id.removePrefix("tree:"))) }.isSuccess
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                swipe.isRefreshing = false
+                if (!ok) Toast.makeText(this, R.string.folder_unavailable, Toast.LENGTH_LONG).show()
+                refresh()
+            }
+        }
     }
 
     override fun refresh() {

@@ -1,5 +1,9 @@
 # Change log
 
+## 1.3.2 (2027-01-02)
+
+- **Pull down to refresh:** in the folder browser and in a folder or series, pull the list down past the top to look for new or removed videos. The phone checks the folder on screen again, so videos you just copied in show up right away
+
 ## 1.3.1 (2026-12-26)
 
 - **Fixed:** double-tapping the left or right side while the controls are showing no longer hits the lock, rotate, fit, picture-in-picture or screenshot button: it skips back or forward as everywhere else. A single tap still presses the button

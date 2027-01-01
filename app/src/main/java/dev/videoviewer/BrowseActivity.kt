@@ -10,6 +10,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.util.concurrent.Executors
 
@@ -22,6 +23,7 @@ class BrowseActivity : ListActivity() {
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var list: RecyclerView
     private lateinit var playButton: View
+    private lateinit var swipe: SwipeRefreshLayout
 
     /** null = the start screen. */
     private var volume: String? = null
@@ -59,6 +61,8 @@ class BrowseActivity : ListActivity() {
         list.itemAnimator = null
         list.adapter = adapter
         playButton = findViewById(R.id.playButton)
+        swipe = findViewById(R.id.swipe)
+        swipe.onPull { pullRefresh() }
         findViewById<View>(R.id.backButton).setOnClickListener { if (volume == null) finish() else goUp() }
         onBackPressedDispatcher.addCallback(this, up)
         savedInstanceState?.let {
@@ -90,6 +94,21 @@ class BrowseActivity : ListActivity() {
         io.execute {
             Library.load(this)
             runOnUiThread { if (!isDestroyed) render() }
+        }
+    }
+
+    /** Pulled down: has the system look at the folder on screen again (new or removed videos), then reloads. */
+    private fun pullRefresh() {
+        val vol = volume ?: singleVolume()
+        val d = if (volume == null) "" else dir
+        io.execute {
+            if (vol != null && Library.hasPermission(this)) Library.rescan(this, listOf(vol to d))
+            Library.load(this)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                swipe.isRefreshing = false
+                render()
+            }
         }
     }
 

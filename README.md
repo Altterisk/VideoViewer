@@ -30,7 +30,7 @@ It has every feature I could think of that a video player should have, without g
 - Groups videos into series by file name and plays the next episode automatically
 - Watched marks and progress bars in the library
 - Search, sort, folder view and hidden folders
-- Built-in folder browser for phone storage and SD card: play a whole folder, or pick several files to play as a playlist
+- Built-in folder browser for phone storage and SD card: play a whole folder, or pick several files to play as a playlist. Pull down to refresh and see videos you just copied in
 - A video opened on its own continues with the next one in its folder
 - Background play with a media notification, and picture-in-picture
 - A-B repeat and sleep timer
